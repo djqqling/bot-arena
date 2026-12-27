@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotArena — replayable duels for autonomous bots</title>
+<style>
+  :root {
+    --bg: #0b1020; --panel: #151c33; --panel2: #1b2547; --line: #2c3a66;
+    --text: #eef2ff; --muted: #9fb0d8; --gold: #ffc94d; --cyan: #4dd8ff;
+    --pink: #ff6b9d; --green: #4ade80; --red: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: radial-gradient(1100px 600px at 70% -10%, #23336b 0, var(--bg) 55%);
+    color: var(--text); font: 16px/1.45 system-ui, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+    padding: 14px 22px 10px;
+  }
+  .logo { font-size: 34px; font-weight: 900; letter-spacing: .5px; }
+  .logo span { color: var(--gold); }
+  .tagline { color: var(--muted); font-size: 15px; }
+  nav { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+  nav button, .btn {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 999px; padding: 8px 16px; font-size: 15px; cursor: pointer;
+  }
+  nav button.active { background: var(--gold); color: #1a1400; font-weight: 800; border-color: var(--gold); }
+  .btn:hover, nav button:hover { filter: brightness(1.2); }
+  .btn.primary { background: var(--gold); color: #1a1400; font-weight: 800; border-color: var(--gold); }
+  main { padding: 6px 22px 26px; max-width: 1280px; margin: 0 auto; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+  .controls {
+    display: flex; gap: 10px; align-items: end; flex-wrap: wrap;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px;
+  }
+  label { display: grid; gap: 4px; color: var(--muted); font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+  select, input[type="text"], textarea {
+    background: #0d1430; color: var(--text); border: 1px solid var(--line);
+    border-radius: 10px; padding: 9px 12px; font-size: 16px;
+  }
+  input[type="range"] { width: 100%; accent-color: var(--gold); }
+  .seedhash {
+    display: flex; gap: 26px; flex-wrap: wrap; align-items: baseline;
+    background: #0d1430; border: 1px dashed var(--gold); border-radius: 16px;
+    padding: 10px 18px; margin: 14px 0;
+  }
+  .seedhash .k { color: var(--muted); font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; }
+  .seedhash .v { font: 800 38px/1.1 ui-monospace, Consolas, monospace; color: var(--gold); }
+  .versus { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: stretch; margin: 14px 0; }
+  .botcard { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; }
+  .botcard.winner { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold) inset; }
+  .botcard .name { font-size: 27px; font-weight: 900; }
+  .botcard .blurb { color: var(--muted); font-size: 14px; min-height: 40px; }
+  .score { font-size: 54px; font-weight: 900; line-height: 1; }
+  .score small { font-size: 15px; color: var(--muted); font-weight: 700; }
+  .capbar { height: 14px; background: #0d1430; border-radius: 999px; overflow: hidden; margin: 10px 0 4px; }
+  .capfill { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--green)); }
+  .capfill.low { background: linear-gradient(90deg, var(--pink), var(--gold)); }
+  .vs { align-self: center; font-size: 30px; font-weight: 900; color: var(--muted); text-align: center; }
+  .ordercard {
+    background: linear-gradient(135deg, #1d2a57, #141d3d); border: 1px solid var(--line);
+    border-radius: 18px; padding: 16px 18px; margin: 14px 0;
+  }
+  .ordercard h2 { margin: 0 0 8px; font-size: 24px; }
+  .ordergrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; text-align: center; }
+  .ordergrid .num { font-size: 36px; font-weight: 900; }
+  .ordergrid .lab { color: var(--muted); font-size: 13px; font-weight: 700; text-transform: uppercase; }
+  .why { margin-top: 12px; font-size: 18px; background: #0d1430; border-radius: 12px; padding: 12px 14px; }
+  .why b { color: var(--gold); }
+  .track { display: flex; gap: 4px; flex-wrap: wrap; margin: 12px 0; }
+  .dot {
+    width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+    background: var(--panel2); border: 1px solid var(--line); font-size: 13px; font-weight: 800; cursor: pointer;
+  }
+  .dot.a { background: #164e63; border-color: var(--cyan); }
+  .dot.b { background: #5b2140; border-color: var(--pink); }
+  .dot.now { outline: 3px solid var(--gold); }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border-radius: 16px; overflow: hidden; }
+  th, td { padding: 7px 12px; text-align: left; border-bottom: 1px solid var(--line); font-size: 16px; }
+  th { color: var(--muted); text-transform: uppercase; font-size: 13px; letter-spacing: .06em; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.champion td { background: #2a2410; font-weight: 800; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin: 14px 0; }
+  .panel h2 { margin-top: 0; }
+  pre {
+    background: #0d1430; border: 1px solid var(--line); border-radius: 14px;
+    padding: 16px; overflow: auto; font: 14.5px/1.55 ui-monospace, Consolas, monospace;
+  }
+  textarea { width: 100%; min-height: 150px; font: 13px ui-monospace, Consolas, monospace; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .muted { color: var(--muted); }
+  .big { font-size: 20px; }
+  .diffpos { color: var(--green); font-weight: 800; }
+  .diffneg { color: var(--red); font-weight: 800; }
+  @media (max-width: 800px) {
+    .versus { grid-template-columns: 1fr; }
+    .ordergrid { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="logo">Bot<span>Arena</span></div>
+    <div class="tagline">Sealed-bid delivery duels for autonomous bots — watch, replay, compare versions.</div>
+  </div>
+  <nav id="tabs">
+    <button data-screen="arena" class="active">Arena</button>
+    <button data-screen="replay">Replay</button>
+    <button data-screen="leaderboard">Leaderboard</button>
+    <button data-screen="compare">Version compare</button>
+    <button data-screen="developer">Developer</button>
+  </nav>
+</header>
+<main>
+  <section id="screen-arena" class="screen active"></section>
+  <section id="screen-replay" class="screen"></section>
+  <section id="screen-leaderboard" class="screen"></section>
+  <section id="screen-compare" class="screen"></section>
+  <section id="screen-developer" class="screen"></section>
+</main>
+<!-- Classic scripts, not ES modules, so the app runs from its own files
+     (file://) in desktop Chrome with no server and no network request. -->
+<script src="./src/duel-engine.js"></script>
+<script src="./src/reference-bots.js"></script>
+<script src="./src/arena-app.js"></script>
+</body>
+</html>
